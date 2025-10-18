@@ -1,0 +1,27 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#0b1020; color:#e9ecf1; }
+
+
+.app { max-width: 760px; margin: 0 auto; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; gap: 12px; padding: 16px; }
+.app__header { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.app__header h1 { margin:0; font-size: 20px; }
+.app__sub { margin:0; opacity:.7; font-size: 13px; }
+
+
+.chat { background: #121936; border: 1px solid #1f2a5a; border-radius: 16px; padding: 16px; overflow-y: auto; max-height: calc(100dvh - 220px); }
+
+
+.bubble { width: fit-content; max-width: 80%; padding: 10px 12px; border-radius: 14px; margin: 6px 0; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; }
+.bubble--user { margin-left: auto; background: #2753ff; color: #fff; border-top-right-radius: 4px; }
+.bubble--assistant { margin-right: auto; background: #202b63; border-top-left-radius: 4px; }
+.bubble--loading { opacity: 0.7; animation: pulse 1.2s ease-in-out infinite; }
+
+
+@keyframes pulse { 0% { opacity: .5 } 50% { opacity: 1 } 100% { opacity: .5 } }
+
+
+.composer { display:flex; gap:8px; }
+.composer input { flex:1; padding: 12px 14px; border-radius: 12px; border: 1px solid #1f2a5a; background:#0e1430; color:#e9ecf1; outline: none; }
+.composer input::placeholder { color:#7885c4; }
+.composer button { padding: 0 16px; border: 1px solid #2b57ff; background:#2b57ff; color:#fff; border-radius: 12px; cursor:pointer; }
+.composer button:disabled { opacity:.6; cursor: not-allowed; }
