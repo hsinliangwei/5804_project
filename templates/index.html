@@ -1,29 +1,47 @@
+<!-- index.html -->
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Translation Chabot Demo</title>
-    <link rel="stylesheet" href="/static/styles.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Translation Chabot Demo</title>
+  <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-    <div class="app">
-        <header class="app__header">
-        <h1>Translation Chatbot</h1>
-        <p class="app__sub">Flask + Fetch Simple Demo</p>
-        </header>
+  <div class="app">
+    <header class="app__header">
+      <h1>Translation Chatbot</h1>
+      <!-- 언어 선택 UI -->
+      <div class="lang">
+        <label>
+          From
+          <select id="lang-src">
+            <option value="ko">Korean</option>
+            <option value="en" selected>English</option>
+            <option value="zh">Chinese</option>
+          </select>
+        </label>
+        <button type="button" id="lang-swap" title="Swap">⇄</button>
+        <label>
+          To
+          <select id="lang-tgt">
+            <option value="ko" selected>Korean</option>
+            <option value="en">English</option>
+            <option value="zh">Chinese</option>
+          </select>
+        </label>
+      </div>
+    </header>
 
+    <p class="app__sub">Flask + Fetch Simple Demo</p>
+    <main id="messages" class="chat"></main>
 
-        <main id="messages" class="chat"></main>
+    <form id="chat-form" class="composer">
+      <input id="chat-input" type="text" placeholder="Input your Message ..." autocomplete="off" />
+      <button id="send-btn" type="submit">Send</button>
+    </form>
+  </div>
 
-
-        <form id="chat-form" class="composer">
-            <input id="chat-input" type="text" placeholder="Input your Message ..." autocomplete="off" />
-            <button id="send-btn" type="submit">Send</button>
-        </form>
-    </div>
-
-
-    <script src="/static/script.js"></script>
+  <script src="/static/script.js"></script>
 </body>
 </html>

@@ -1,36 +1,10 @@
 from flask import Flask, render_template, request, jsonify
-from transformers import MarianMTModel, MarianTokenizer
-import torch
+from engines.translator import translator as trns
 
 app = Flask(__name__)
-# for Korean/Chinese characters
 app.config["JSON_AS_ASCII"] = False
 
-# --- MarianMT (ko → en) ---
-# auto download when start (cache)
-MODEL_NAME = "Helsinki-NLP/opus-mt-ko-en"
-tokenizer = MarianTokenizer.from_pretrained(MODEL_NAME)
-model = MarianMTModel.from_pretrained(MODEL_NAME)
-
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-model.to(device).eval()
-
-def translate_ko_to_en(text: str) -> str:
-    inputs = tokenizer([text],
-                       return_tensors="pt",
-                       padding=True,
-                       truncation=True,
-                       max_length=512)
-    inputs = {k: v.to(device) for k, v in inputs.items()}
-    with torch.no_grad():
-        generated = model.generate(
-            **inputs,
-            num_beams=4,
-            max_new_tokens=256,
-            length_penalty=1.0,
-            early_stopping=True
-        )
-    return tokenizer.batch_decode(generated, skip_special_tokens=True)[0]
+my_tr = trns()  # 내부에서 모델 1회 로드 → 재사용
 
 @app.route("/")
 def index():
@@ -40,16 +14,27 @@ def index():
 def chat():
     data = request.get_json(silent=True) or {}
     user_msg = (data.get("message") or "").strip()
+    src = (data.get("src") or "").lower().strip()   # "en" | "ko" | "zh" ...
+    tgt = (data.get("tgt") or "").lower().strip()
+
     if not user_msg:
         return jsonify({"ok": False, "error": "Empty message"}), 400
 
+    # 기본값(원하면 바꿔도 됨): 미지정 시 en→ko
+    if not src: src = "en"
+    if not tgt: tgt = "ko"
+
+    # 간단 검증
+    if src == tgt:
+        # 그대로 반환하거나, 에러를 주고 싶으면 메시지 바꿔도 됨
+        return jsonify({"ok": True, "reply": user_msg})
+
     try:
-        # basic action: Korean → English translation
-        bot_reply = translate_ko_to_en(user_msg)
+        # translator는 translate(text, src, tgt) 인터페이스를 제공한다고 가정
+        bot_reply = my_tr.translate(user_msg, src=src, tgt=tgt)
         return jsonify({"ok": True, "reply": bot_reply})
     except Exception as e:
         return jsonify({"ok": False, "error": f"translation failed: {e}"}), 500
 
 if __name__ == "__main__":
-    # simple run server
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=True)  # 개발용
