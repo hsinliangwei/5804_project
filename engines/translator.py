@@ -1,18 +1,30 @@
+import os
+import json
+import re
 from transformers import MarianMTModel, MarianTokenizer
 from transformers import M2M100ForConditionalGeneration, M2M100Tokenizer
 import torch
 
+# directory setting
+THIS_DIR = os.path.dirname(__file__)  # .../Chatbot/engines
+BASE_DIR = os.path.abspath(os.path.join(THIS_DIR, ".."))  # .../Chatbot
 
+KO_EN_MODEL_DIR = os.path.join(BASE_DIR, "fine_tuning", "opus_mt_ko_en_medical_small")
+EN_KO_MODEL_DIR = os.path.join(BASE_DIR, "fine_tuning", "m2m100_en_ko_medical_manual")
+
+EN_ZH_MODEL_DIR = os.path.join(BASE_DIR, "fine_tuning", "opus_mt_en_zh")
 
 class translator:
     def __init__(self):
         # --- MarianMT (ko → en) ---
         # auto download when start (cache)
         self.MODEL_NAME_MAP = {
-            ('ko', 'en'): "Helsinki-NLP/opus-mt-ko-en",
+            # ('ko', 'en'): "Helsinki-NLP/opus-mt-ko-en",
+            ('ko', 'en'): KO_EN_MODEL_DIR,
             ('zh', 'en'): "Helsinki-NLP/opus-mt-zh-en",
-            ('en', 'ko'): "facebook/m2m100_418M",
-            ('en', 'zh'): "Helsinki-NLP/opus-mt-en-zh"
+            # ('en', 'ko'): "facebook/m2m100_418M",
+            ('en', 'ko'): EN_KO_MODEL_DIR,
+            ('en', 'zh'): EN_ZH_MODEL_DIR
         }
         # self.MODEL_NAME = "Helsinki-NLP/opus-mt-ko-en"
         # self.tokenizer = MarianTokenizer.from_pretrained(self.MODEL_NAME)
@@ -34,7 +46,83 @@ class translator:
                 self.models[(lang_from, lang_to)].to(self.device).eval()
             # print(lang_from, lang_to, MODEL_NAME)
 
+        # load medical lexicon
+        self.medical_lexicon = self._load_medical_lexicon(top_k=500)
+
         return
+
+    # -----------------------------
+    # 1) load medical lexicon
+    # -----------------------------
+    def _load_medical_lexicon(self, path: str | None = None, top_k: int | None = None) -> dict:
+        """
+        medical_lexicon_en_ko.json을 읽어서
+        { "hypertension": "고혈압", ... } 형태의 dict로 변환.
+        """
+        if path is None:
+            # path setting based on location of translator.py
+            base_dir = os.path.dirname(__file__)
+            path = os.path.join(base_dir, "../fine_tuning/medical_lexicon_en_ko.json")
+
+        if not os.path.exists(path):
+            print(f"[translator] medical lexicon not found. Starts without lexicon: {path}")
+            return {}
+
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                entries = json.load(f)
+        except Exception as e:
+            print(f"[translator] fail to load medical lexicon: {e}")
+            return {}
+
+        # use top_k words
+        if top_k is not None:
+            entries = entries[:top_k]
+
+        mapping: dict[str, str] = {}
+        for item in entries:
+            en = item.get("en")
+            ko = item.get("ko")
+            if not en or not ko:
+                continue
+            mapping[en.lower()] = ko
+
+        print(f"[translator] load medical lexicon completed: {len(mapping)} entries")
+        return mapping
+
+    # -----------------------------
+    # 2) apply to en→ko translation results
+    # -----------------------------
+    def _enforce_medical_terms(self, src_en: str, ko_translation: str) -> str:
+        """
+        - src_en: original English sentence
+        - ko_translation: en->ko translation result
+        - self.medical_lexicon: { "hypertension": "고혈압", ... }
+
+        if medical terms are in src sentence and translation result has that term too,
+        replace that English term into Korean term.
+        """
+        if not self.medical_lexicon:
+            return ko_translation
+
+        out = ko_translation
+        lowered_src = src_en.lower()
+
+        for en_term, ko_term in self.medical_lexicon.items():
+            # if original English sentence doesn't have term -> skip
+            if en_term not in lowered_src:
+                continue
+
+            # if translation result already has ko_term, skip
+            if ko_term in out:
+                continue
+
+            # if translation result has en_term, replace it.
+            pattern = re.compile(re.escape(en_term), re.IGNORECASE)
+            if pattern.search(out):
+                out = pattern.sub(ko_term, out)
+
+        return out
 
     def translate_zh_to_en(self, text: str) -> str:
         model = self.models[('zh', 'en')]
@@ -89,7 +177,6 @@ class translator:
                 early_stopping=True
             )
 
-        # return tokenizer.batch_decode(generated, skip_special_tokens=True)[0]
         out = tokenizer.batch_decode(generated, skip_special_tokens=True)[0]
         return out.strip()
 
@@ -132,6 +219,7 @@ class translator:
             )
 
         return tokenizer.batch_decode(out, skip_special_tokens=True)[0]
+
 
     def detect_language(self, text):
         return 'zh'
